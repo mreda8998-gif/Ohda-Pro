@@ -1,0 +1,77 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>عهدة — فحص النسخ المحفوظة</title>
+<style>
+body{font-family:system-ui,-apple-system,"Segoe UI",Tahoma,sans-serif;background:#10151b;color:#e8edf2;margin:0;padding:14px;line-height:1.6}
+h1{font-size:19px;margin:6px 0 2px}h2{font-size:16px;margin:18px 0 6px;color:#f0b46a}
+.mu{color:#93a1b0;font-size:13px}
+.card{background:#1a222c;border:1px solid #2a3542;border-radius:12px;padding:12px;margin:10px 0}
+.row{display:flex;justify-content:space-between;gap:10px;padding:3px 0;border-bottom:1px solid #22303d}
+.row:last-child{border:0}
+b{font-variant-numeric:tabular-nums}
+button{background:#e07b12;color:#10151b;border:0;border-radius:9px;padding:9px 12px;font-weight:800;font-size:14px;margin-top:8px}
+.ok{color:#4ade80}.bad{color:#ff7b6b}
+</style></head><body>
+<h1>فحص النسخ المحفوظة على الجهاز</h1>
+<div class="mu">الصفحة دي بتقرأ بس — مش بتعدّل أي بيانات.</div>
+<div id="out"></div>
+<script>
+var MON='2026-12';
+function ls(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function j(k){try{return JSON.parse(ls(k)||'null')}catch(e){return null}}
+function arr(x){return Array.isArray(x)?x:[]}
+function num(v){return (+v||0)}
+function f(n){n=Math.round(num(n)*100)/100;return n.toLocaleString('en-US')}
+function inM(d){return String(d||'').slice(0,7)===MON}
+function sum(a,k){return arr(a).reduce(function(t,x){return t+num(x[k||'amount'])},0)}
+function siteIn(s,d){return sum(arr(d.sf).filter(function(x){return x.site===s&&inM(x.date)}))}
+function esite(e,w){return e.s||(w&&w.s)||''}
+function tot(d){
+  var S=d||{},W=arr(S.w);
+  var cu=sum(arr(S.c).filter(function(x){return inM(x.date)}));
+  var zd=sum(arr(S.z).filter(function(x){return inM(x.date)}));
+  var kh=sum(arr(S.x).filter(function(x){return inM(x.date)}));
+  var tp=sum(arr(S.p).filter(function(x){return inM(x.date)&&!x.ded}));
+  var sf=arr(S.sites).map(function(s){return siteIn(s,S)}).reduce(function(t,v){return t+v},0);
+  var wx=sum(arr(S.e).filter(function(e){return inM(e.date)}),'x');
+  var wa=sum(arr(S.e).filter(function(e){return inM(e.date)}),'a');
+  var out=sf+zd+kh+tp+wx+wa;
+  return {cu:cu,out:out,rest:cu-out,w:W.length,e:arr(S.e).length,c:arr(S.c).length,xc:arr(S.x).length,p:arr(S.p).length,m:arr(S.m).length,
+          names:W.map(function(w){return w.n}).filter(Boolean).slice(0,8)};
+}
+function block(title,d,extra){
+  var t=tot(d);
+  return '<div class="card"><h2>'+title+'</h2>'+(extra?'<div class="mu">'+extra+'</div>':'')+
+   '<div class="row"><span>عدد العمال</span><b>'+f(t.w)+'</b></div>'+
+   '<div class="row"><span>سجلات اليوميات/المتر</span><b>'+f(t.e)+'</b></div>'+
+   '<div class="mu">سجلات: عهدة '+f(t.c)+' · مصروفات '+f(t.xc)+' · تصليات '+f(t.p)+' · مديونيات '+f(t.m)+'</div>'+
+   '<div class="row"><span>إجمالي الواصل من العهدة (شهر '+MON+')</span><b>'+f(t.cu)+'</b></div>'+
+   '<div class="row"><span>إجمالي المصروف</span><b>'+f(t.out)+'</b></div>'+
+   '<div class="row"><span>العهدة المتبقية</span><b class="'+(t.rest<0?'bad':'ok')+'">'+f(t.rest)+'</b></div>'+
+   '<div class="mu" style="margin-top:6px">عمال: '+(t.names.length?t.names.join(' · '):'—')+'</div>'+
+   ''+'</div>';
+}
+var BK=[];
+function render(){
+  var S=j('ohda2'),B=arr(j('ohda_autobk'));
+  BK=B;
+  var h='';
+  h+=block('البيانات الحالية على الجهاز (ohda2)',S,S?'':'مفيش بيانات محفوظة');
+  if(!B.length)h+='<div class="card"><h2>النسخ التلقائية</h2><div class="mu">مفيش نسخ تلقائية محفوظة.</div></div>';
+  else{
+    h+='<div class="card"><h2>النسخ التلقائية ('+B.length+' من ٥)</h2><div class="mu">الأحدث فوق. النسخة اللي فيها أرقامك الحقيقية هي اللي هتختارها.</div></div>';
+    B.slice().reverse().forEach(function(x,i){
+      var idx=B.length-1-i;
+      var d=null;try{d=JSON.parse(x.d)}catch(e){}
+      var when=new Date(x.t).toLocaleString('ar-EG');
+      h+=block('نسخة: '+when, d, 'السبب: '+(x.why||'—'));
+      if(d)h+='<div style="margin:-16px 0 6px"><button onclick="dl('+idx+')">تنزيل النسخة كملف</button></div>';
+    });
+  }
+  document.getElementById('out').innerHTML=h;
+}
+function dl(i){var B=arr(j('ohda_autobk'));var x=B[i];if(!x)return;
+ var blob=new Blob([x.d],{type:'application/json'});var a=document.createElement('a');
+ a.href=URL.createObjectURL(blob);a.download='ohda-backup-'+i+'.json';document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},800);
+}
+render();
+</script></body></html>
